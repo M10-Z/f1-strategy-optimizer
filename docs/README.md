@@ -5,6 +5,7 @@ Every guide has English and Chinese editions. / 每份指南均提供英文和�
 | Guide / 指南 | English | 中文 |
 |---|---|---|
 | Getting started / 入门 | [README](../README.md) | [使用说明](../README.zh-CN.md) |
+| CLI and Python API / 命令行与 Python API | [Reference](cli-guide.md) | [使用参考](cli-guide.zh-CN.md) |
 | Methodology / 方法 | [Methodology](methodology.md) | [方法与局限](methodology.zh-CN.md) |
 | Position planning / 名次规划 | [Competition planner](competition.md) | [多车策略规划](competition.zh-CN.md) |
 | Data and rules / 数据与规则 | [Data and rules](data-and-rules.md) | [数据、规则与来源](data-and-rules.zh-CN.md) |
@@ -29,3 +30,6 @@ wizard supports both languages; low-level engine diagnostics can remain English.
 - [Local workbench](workbench.md) · [本地网页工作台](workbench.zh-CN.md)
 
 - [Whole-event holdout results](holdout-validation.md) · [整场留出实测](holdout-validation.zh-CN.md)
+
+- [Research tools in the workbench / 工作台研究工具](workbench.zh-CN.md#研究工具) · [v3 paired lap-time evaluation / v3 配对回测](field-pace-v3.zh-CN.md)
+- [Observation ingestion / 观测接入](observation-ingestion-contract.zh-CN.md) · [Local receipt recorder / 本地消息日志](raw-receiver.zh-CN.md) · [Workbench quality review / 工作台复核](value-review.zh-CN.md)
