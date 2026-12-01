@@ -8,7 +8,11 @@ from collections import Counter
 from pathlib import Path
 
 from .event_replay import digest
+from .field_pace import MODEL_ID as FIELD_PACE_ID
+from .field_pace import field_pace
 from .prefix_quality import assess_prefix
+
+BASELINE_ID = "visible_segment_median_v1"
 
 REASONS_ZH = {
     "missing_or_stale_lap_evidence": "完成圈证据缺失或过期，等待新数据",
@@ -20,13 +24,16 @@ REASONS_ZH = {
 }
 
 
-def forecast_report(frozen, context=None, *, driver=None):
+def forecast_report(frozen, context=None, *, driver=None, model=BASELINE_ID):
     """Use only a hash-verified decision prefix; never open outcome files.
 
     Availability means a conditional historical lap-duration reference, not
     verified target-start timing, calibrated accuracy, or operational readiness.
     """
+    if model not in (BASELINE_ID, FIELD_PACE_ID):
+        raise ValueError(f"未知圈时预测模型 {model}")
     quality = assess_prefix(frozen, context)
+    estimates = field_pace(frozen, quality) if model == FIELD_PACE_ID else {}
     cars = frozen["state"]["cars"]
     if driver is not None and driver not in {car["id"] for car in cars}:
         raise ValueError("所选车手不在当前冻结快照中")
@@ -34,9 +41,12 @@ def forecast_report(frozen, context=None, *, driver=None):
     rows = []
     for car in selected:
         q = quality["drivers"][car["id"]]
-        candidate, gap = q["candidate"], q["gap"]
+        candidate, gap = estimates.get(car["id"], q["candidate"]), q["gap"]
         reason = candidate["reason"]
-        blockers = ["source_publication_unverified", "model_acceptance_failed"]
+        blockers = [
+            "source_publication_unverified",
+            "experimental_model" if model == FIELD_PACE_ID else "model_acceptance_failed",
+        ]
         if car["activity"].get("status") == "unknown":
             blockers.append("driver_activity_unknown")
         if not gap["numeric_usable"]:
@@ -73,6 +83,9 @@ def forecast_report(frozen, context=None, *, driver=None):
                 "blocking_factors": blockers,
             }
         )
+        if model == FIELD_PACE_ID:
+            rows[-1]["trend_seconds_per_lap"] = candidate.get("trend_seconds_per_lap")
+            rows[-1]["peer_driver_ids"] = candidate.get("peer_driver_ids", [])
     available = sum(row["predicted_lap_seconds"] is not None for row in rows)
     report = {
         "schema_version": 1,
@@ -111,5 +124,15 @@ def forecast_report(frozen, context=None, *, driver=None):
             "可用数量是当前快照的输出覆盖，不是准确率或真实策略收益",
         ],
     }
+    if model == FIELD_PACE_ID:
+        report["model"] = {
+            "id": model,
+            "validation_status": "experimental",
+            "validation_reference": "docs/field-pace-v3.zh-CN.md",
+            "validation_summary_zh": "历史圈时研究候选，预测误差与覆盖见留出赛事评估",
+        }
+        report["source_sha256"]["field_pace.py"] = hashlib.sha256(
+            Path(__file__).with_name("field_pace.py").read_bytes()
+        ).hexdigest()
     report["report_sha256"] = digest(report)
     return report

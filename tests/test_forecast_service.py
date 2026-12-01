@@ -113,6 +113,12 @@ def test_forecast_http_endpoint_and_unknown_selection():
             report = json.load(response)
             assert response.headers["Cache-Control"] == "no-store"
         assert report["drivers"][0]["driver_id"] == "leclerc"
+        query = urlencode({"case": case, "driver": "leclerc", "model": "field_pace_v3"})
+        with urlopen(base + query, timeout=5) as response:
+            assert json.load(response) == app.forecast(case, "leclerc", model="field_pace_v3")
+        with pytest.raises(HTTPError) as invalid:
+            urlopen(base + urlencode({"case": case, "model": "unknown"}), timeout=5)
+        assert invalid.value.code == 400
         with pytest.raises(HTTPError) as error:
             urlopen(base + urlencode({"case": "missing"}), timeout=5)
         assert error.value.code == 400
@@ -120,3 +126,55 @@ def test_forecast_http_endpoint_and_unknown_selection():
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_field_pace_uses_verified_prefix_and_preserves_v1_coverage(monkeypatch):
+    app, case, _ = setup()
+    original = app._data
+
+    def prefix_only(name):
+        assert "reveal" not in name and "evidence" not in name
+        return original(name)
+
+    monkeypatch.setattr(app, "_data", prefix_only)
+    model = "field_pace_v3"
+    baseline = app.forecast(case)
+    candidate = app.forecast(case, model=model)
+    assert candidate["model"]["id"] == model
+    assert candidate["summary"] == baseline["summary"]
+    assert candidate["live_ready"] is False
+    assert "field_pace.py" in candidate["source_sha256"]
+    assert any(
+        a["predicted_lap_seconds"] != b["predicted_lap_seconds"]
+        for a, b in zip(candidate["drivers"], baseline["drivers"], strict=True)
+    )
+    for a, b in zip(candidate["drivers"], baseline["drivers"], strict=True):
+        assert (a["driver_id"], a["target_lap"], a["reason"]) == (
+            b["driver_id"],
+            b["target_lap"],
+            b["reason"],
+        )
+        peers = a["peer_driver_ids"]
+        assert a["driver_id"] not in peers
+        assert all(
+            p["compound"] == a["compound"] and p["reason"] is None
+            for p in baseline["drivers"]
+            if p["driver_id"] in peers
+        )
+    single = app.forecast(case, "leclerc", model=model)
+    assert single["drivers"] == [r for r in candidate["drivers"] if r["driver_id"] == "leclerc"]
+
+
+@pytest.mark.parametrize(
+    ("slopes", "expected"),
+    [
+        ([1, 1, 1], 0),
+        ([-1, -1, 1, 1], 0),
+        ([-100, 0.1, 0.2, 99], 0.1),
+        ([-5, -4, -3, 20], -0.5),
+    ],
+)
+def test_field_pace_requires_agreement_and_limits_extrapolation(slopes, expected):
+    from f1_strategy_optimizer.field_pace import _consensus
+
+    assert _consensus(slopes) == expected

@@ -1,0 +1,925 @@
+{
+  "competition": {
+    "source": "Original synthetic four-car snapshot; all pace, event and response parameters are illustrative, not calibrated F1 observations",
+    "ego": "EGO",
+    "state": {
+      "completed_laps": 45,
+      "total_laps": 53,
+      "track_status": "GREEN",
+      "weather": "DRY",
+      "track_temp": 35.0,
+      "cars": [
+        {
+          "driver": "LEADER",
+          "base_lap_time": 99.0,
+          "compound": "MEDIUM",
+          "tyre_age": 14,
+          "gap_seconds": 0.0
+        },
+        {
+          "driver": "EGO",
+          "base_lap_time": 99.5,
+          "compound": "SOFT",
+          "tyre_age": 16,
+          "gap_seconds": 0.9
+        },
+        {
+          "driver": "FAST",
+          "base_lap_time": 98.9,
+          "compound": "HARD",
+          "tyre_age": 12,
+          "gap_seconds": 2.2
+        },
+        {
+          "driver": "TRAFFIC",
+          "base_lap_time": 100.8,
+          "compound": "HARD",
+          "tyre_age": 5,
+          "gap_seconds": 4.0
+        }
+      ]
+    },
+    "tyres": {
+      "SOFT": {
+        "base_time": 100.0,
+        "degradation": 0.18
+      },
+      "MEDIUM": {
+        "base_time": 100.35,
+        "degradation": 0.1
+      },
+      "HARD": {
+        "base_time": 100.7,
+        "degradation": 0.06
+      },
+      "INTERMEDIATE": {
+        "base_time": 104.0,
+        "degradation": 0.08
+      }
+    },
+    "physics": {
+      "reference_lap_time": 100.0,
+      "pit_loss": 20.0,
+      "following_gap": 0.2,
+      "passing_advantage": 0.8,
+      "passing_cost": 0.3,
+      "sc_pace_factor": 1.4,
+      "vsc_pace_factor": 1.25,
+      "sc_pit_factor": 0.5,
+      "vsc_pit_factor": 0.7,
+      "sc_gap": 1.0,
+      "sc_catchup_per_lap": 5.0,
+      "wet_penalties": {
+        "SOFT": 12.0,
+        "MEDIUM": 13.0,
+        "HARD": 14.0,
+        "INTERMEDIATE": 0.0
+      }
+    },
+    "opponents": {
+      "LEADER": {
+        "kind": "reactive",
+        "rival": "EGO",
+        "compound": "HARD",
+        "planned_lap": 49,
+        "window_start": 45,
+        "window_end": 51,
+        "mode": "cover_undercut",
+        "response_gap": 25.0
+      },
+      "FAST": {
+        "kind": "reactive",
+        "rival": "EGO",
+        "compound": "MEDIUM",
+        "planned_lap": 49,
+        "window_start": 45,
+        "window_end": 51,
+        "mode": "overcut",
+        "overcut_laps": 1,
+        "response_gap": 25.0
+      },
+      "TRAFFIC": {
+        "kind": "fixed",
+        "stops": [
+          {
+            "after_lap": 50,
+            "compound": "SOFT"
+          }
+        ]
+      }
+    },
+    "scenarios": [
+      {
+        "name": "green-dry-assumption",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": []
+      },
+      {
+        "name": "illustrative-sc",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": [
+          {
+            "lap": 48,
+            "track_status": "SC"
+          },
+          {
+            "lap": 50,
+            "track_status": "GREEN"
+          }
+        ]
+      },
+      {
+        "name": "illustrative-vsc",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": [
+          {
+            "lap": 46,
+            "track_status": "VSC"
+          },
+          {
+            "lap": 48,
+            "track_status": "GREEN"
+          }
+        ]
+      },
+      {
+        "name": "illustrative-rain",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": [
+          {
+            "lap": 49,
+            "weather": "WET"
+          }
+        ]
+      }
+    ],
+    "candidates": {
+      "pit_laps": [
+        45,
+        47,
+        49,
+        51
+      ],
+      "compounds": [
+        "MEDIUM",
+        "HARD",
+        "INTERMEDIATE"
+      ]
+    },
+    "risk_top_k": 2
+  },
+  "competition-resources": {
+    "source": "Original synthetic constrained four-car study; user scenario weights, no empirical probabilities",
+    "ego": "EGO",
+    "state": {
+      "completed_laps": 45,
+      "total_laps": 53,
+      "track_status": "GREEN",
+      "weather": "DRY",
+      "track_temp": 35.0,
+      "cars": [
+        {
+          "driver": "LEADER",
+          "base_lap_time": 99.0,
+          "compound": "MEDIUM",
+          "tyre_age": 14,
+          "gap_seconds": 0.0,
+          "tyre_inventory": {
+            "SOFT": 1,
+            "MEDIUM": 1,
+            "HARD": 1,
+            "INTERMEDIATE": 1
+          },
+          "pit_stops": 1,
+          "used_compounds": [
+            "SOFT",
+            "MEDIUM"
+          ],
+          "team": "Team B"
+        },
+        {
+          "driver": "EGO",
+          "base_lap_time": 99.5,
+          "compound": "SOFT",
+          "tyre_age": 16,
+          "gap_seconds": 0.9,
+          "tyre_inventory": {
+            "SOFT": 1,
+            "MEDIUM": 1,
+            "HARD": 1,
+            "INTERMEDIATE": 1
+          },
+          "pit_stops": 1,
+          "used_compounds": [
+            "SOFT",
+            "MEDIUM"
+          ],
+          "team": "Team A"
+        },
+        {
+          "driver": "FAST",
+          "base_lap_time": 98.9,
+          "compound": "HARD",
+          "tyre_age": 12,
+          "gap_seconds": 2.2,
+          "tyre_inventory": {
+            "SOFT": 1,
+            "MEDIUM": 1,
+            "HARD": 1,
+            "INTERMEDIATE": 1
+          },
+          "pit_stops": 1,
+          "used_compounds": [
+            "SOFT",
+            "MEDIUM"
+          ],
+          "team": "Team B"
+        },
+        {
+          "driver": "TRAFFIC",
+          "base_lap_time": 100.8,
+          "compound": "HARD",
+          "tyre_age": 5,
+          "gap_seconds": 4.0,
+          "tyre_inventory": {
+            "SOFT": 1,
+            "MEDIUM": 1,
+            "HARD": 1,
+            "INTERMEDIATE": 1
+          },
+          "pit_stops": 1,
+          "used_compounds": [
+            "SOFT",
+            "MEDIUM"
+          ],
+          "team": "Team A"
+        }
+      ],
+      "season": 2026,
+      "event": "SYNTHETIC-RESOURCE-STUDY"
+    },
+    "tyres": {
+      "SOFT": {
+        "base_time": 100.0,
+        "degradation": 0.18
+      },
+      "MEDIUM": {
+        "base_time": 100.35,
+        "degradation": 0.1
+      },
+      "HARD": {
+        "base_time": 100.7,
+        "degradation": 0.06
+      },
+      "INTERMEDIATE": {
+        "base_time": 104.0,
+        "degradation": 0.08
+      }
+    },
+    "physics": {
+      "reference_lap_time": 100.0,
+      "pit_loss": 20.0,
+      "following_gap": 0.2,
+      "passing_advantage": 0.8,
+      "passing_cost": 0.3,
+      "sc_pace_factor": 1.4,
+      "vsc_pace_factor": 1.25,
+      "sc_pit_factor": 0.5,
+      "vsc_pit_factor": 0.7,
+      "sc_gap": 1.0,
+      "sc_catchup_per_lap": 5.0,
+      "wet_penalties": {
+        "SOFT": 12.0,
+        "MEDIUM": 13.0,
+        "HARD": 14.0,
+        "INTERMEDIATE": 0.0
+      },
+      "pit_service_time": 3.0
+    },
+    "opponents": {
+      "LEADER": {
+        "kind": "reactive",
+        "rival": "EGO",
+        "compound": "HARD",
+        "planned_lap": 49,
+        "window_start": 45,
+        "window_end": 51,
+        "mode": "cover_undercut",
+        "response_gap": 25.0
+      },
+      "FAST": {
+        "kind": "reactive",
+        "rival": "EGO",
+        "compound": "MEDIUM",
+        "planned_lap": 49,
+        "window_start": 45,
+        "window_end": 51,
+        "mode": "overcut",
+        "overcut_laps": 1,
+        "response_gap": 25.0
+      },
+      "TRAFFIC": {
+        "kind": "fixed",
+        "stops": [
+          {
+            "after_lap": 50,
+            "compound": "SOFT"
+          }
+        ]
+      }
+    },
+    "scenarios": [
+      {
+        "name": "green-dry-assumption",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": []
+      },
+      {
+        "name": "illustrative-sc",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": [
+          {
+            "lap": 48,
+            "track_status": "SC"
+          },
+          {
+            "lap": 50,
+            "track_status": "GREEN"
+          }
+        ]
+      },
+      {
+        "name": "illustrative-vsc",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": [
+          {
+            "lap": 46,
+            "track_status": "VSC"
+          },
+          {
+            "lap": 48,
+            "track_status": "GREEN"
+          }
+        ]
+      },
+      {
+        "name": "illustrative-rain",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": [
+          {
+            "lap": 49,
+            "weather": "WET"
+          }
+        ]
+      }
+    ],
+    "candidates": {
+      "pit_laps": [
+        45,
+        47,
+        49,
+        51
+      ],
+      "compounds": [
+        "MEDIUM",
+        "HARD",
+        "INTERMEDIATE"
+      ],
+      "max_stops": 2,
+      "max_candidates": 100,
+      "max_rollouts": 400
+    },
+    "risk_top_k": 2,
+    "rules": {
+      "season": 2026,
+      "event": "SYNTHETIC-RESOURCE-STUDY",
+      "version": "research-constraints-v2",
+      "source": "Explicit synthetic study assumptions; min_stops=2 is not asserted as a FIA event rule",
+      "source_status": "configurable_assumption",
+      "min_dry_compounds": 2,
+      "min_stops": 2,
+      "allowed_compounds": [
+        "SOFT",
+        "MEDIUM",
+        "HARD",
+        "INTERMEDIATE"
+      ],
+      "mandatory_dry_compounds": [
+        "MEDIUM",
+        "HARD"
+      ],
+      "wet_compounds": [
+        "INTERMEDIATE"
+      ],
+      "wet_waives_dry_requirement": true,
+      "max_tyre_age": {
+        "SOFT": 28,
+        "MEDIUM": 35,
+        "HARD": 40,
+        "INTERMEDIATE": 20
+      }
+    },
+    "objective": {
+      "mode": "team_rank_sum",
+      "team": "Team A"
+    },
+    "rolling": {
+      "pit_offsets": [
+        0,
+        2,
+        4
+      ],
+      "max_decisions": 8,
+      "total_rollout_budget": 2000,
+      "realization": {
+        "name": "synthetic-vsc-realization",
+        "weight": 1,
+        "available_at_lap": 45,
+        "events": [
+          {
+            "lap": 48,
+            "track_status": "VSC"
+          },
+          {
+            "lap": 50,
+            "track_status": "GREEN"
+          }
+        ]
+      }
+    }
+  },
+  "competition-joint": {
+    "source": "Original synthetic joint-team conflict fixture; no empirical calibration",
+    "state": {
+      "completed_laps": 0,
+      "total_laps": 5,
+      "cars": [
+        {
+          "driver": "E",
+          "base_lap_time": 102,
+          "compound": "SOFT",
+          "tyre_age": 14,
+          "gap_seconds": 0.0,
+          "team": "T",
+          "tyre_inventory": {
+            "HARD": 1
+          }
+        },
+        {
+          "driver": "M",
+          "base_lap_time": 100,
+          "compound": "SOFT",
+          "tyre_age": 10,
+          "gap_seconds": 0.5,
+          "team": "T",
+          "tyre_inventory": {
+            "HARD": 1
+          }
+        },
+        {
+          "driver": "R",
+          "base_lap_time": 100,
+          "compound": "SOFT",
+          "tyre_age": 6,
+          "gap_seconds": 1.0,
+          "team": null,
+          "tyre_inventory": {
+            "HARD": 1
+          }
+        },
+        {
+          "driver": "S",
+          "base_lap_time": 102,
+          "compound": "SOFT",
+          "tyre_age": 10,
+          "gap_seconds": 1.5,
+          "team": null,
+          "tyre_inventory": {
+            "HARD": 1
+          }
+        }
+      ]
+    },
+    "physics": {
+      "pit_loss": 3,
+      "pit_service_time": 3
+    },
+    "tyres": {
+      "SOFT": {
+        "base_time": 100,
+        "degradation": 0.5
+      },
+      "HARD": {
+        "base_time": 101,
+        "degradation": 0.1
+      }
+    },
+    "ego": "E",
+    "opponents": {
+      "R": {
+        "kind": "fixed",
+        "stops": [
+          {
+            "after_lap": 2,
+            "compound": "HARD"
+          }
+        ]
+      },
+      "S": {
+        "kind": "reactive",
+        "rival": "E",
+        "compound": "HARD",
+        "planned_lap": 3,
+        "window_start": 0,
+        "window_end": 4,
+        "response_gap": 30
+      }
+    },
+    "scenarios": [
+      {
+        "name": "declared-dry",
+        "weight": 1,
+        "available_at_lap": 0
+      }
+    ],
+    "candidates": {
+      "compounds": [
+        "HARD"
+      ],
+      "pit_laps": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "max_stops": 1,
+      "max_rollouts": 200
+    },
+    "joint": {
+      "teammate": "M",
+      "candidates": {
+        "compounds": [
+          "HARD"
+        ],
+        "pit_laps": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "max_stops": 1
+      },
+      "max_joint_candidates": 100
+    },
+    "objective": {
+      "mode": "team_rank_sum",
+      "team": "T"
+    }
+  },
+  "replay-synthetic": {
+    "schema_version": 1,
+    "provenance": {
+      "kind": "synthetic",
+      "source": "Original manually constructed two-case software fixture",
+      "uri": "synthetic://f1-strategy-optimizer/replay-example-v1",
+      "acquired_at": "2026-10-17T12:10:00Z",
+      "processing": "Handwritten snapshots and later outcomes; no real cache or fitted parameters"
+    },
+    "splits": {
+      "training_end_at": "2023-12-31T23:59:59Z",
+      "holdout_start_at": "2024-01-01T00:00:00Z"
+    },
+    "max_total_rollouts": 100,
+    "cases": [
+      {
+        "case_id": "paired-flat",
+        "partition": "development",
+        "decision": {
+          "at": "2023-03-01T12:00:00Z",
+          "observed_at": "2023-03-01T12:00:00Z",
+          "available_at": "2023-03-01T12:00:00Z",
+          "assumptions_available_at": "2023-03-01T12:00:00Z",
+          "field_complete": true,
+          "driver_completed_laps": {
+            "E": 4,
+            "R": 4
+          },
+          "model_kind": "assumed",
+          "model_data_end_at": null,
+          "planning": {
+            "source": "Original synthetic fixture; assumed pace and weights, not observed race data",
+            "state": {
+              "season": 2023,
+              "event": "SYNTHETIC-REPLAY",
+              "completed_laps": 4,
+              "total_laps": 6,
+              "cars": [
+                {
+                  "driver": "E",
+                  "base_lap_time": 99,
+                  "compound": "SOFT",
+                  "tyre_age": 2,
+                  "gap_seconds": 0,
+                  "team": "A",
+                  "tyre_inventory": {
+                    "HARD": 1
+                  }
+                },
+                {
+                  "driver": "R",
+                  "base_lap_time": 100,
+                  "compound": "SOFT",
+                  "tyre_age": 2,
+                  "gap_seconds": 1,
+                  "team": "B",
+                  "tyre_inventory": {
+                    "HARD": 1
+                  }
+                }
+              ],
+              "track_status": "GREEN",
+              "weather": "DRY",
+              "track_temp": 35
+            },
+            "physics": {
+              "pit_loss": 20
+            },
+            "tyres": {
+              "SOFT": {
+                "base_time": 100,
+                "degradation": 0
+              },
+              "HARD": {
+                "base_time": 100,
+                "degradation": 0
+              }
+            },
+            "ego": "E",
+            "opponents": {
+              "R": {
+                "kind": "fixed",
+                "stops": []
+              }
+            },
+            "scenarios": [
+              {
+                "name": "declared-dry",
+                "weight": 1,
+                "available_at_lap": 4
+              }
+            ],
+            "candidates": {
+              "compounds": [
+                "HARD"
+              ],
+              "pit_laps": [
+                4
+              ],
+              "max_stops": 1,
+              "max_rollouts": 100
+            }
+          }
+        },
+        "outcome": {
+          "observed_at": "2023-03-01T12:02:00Z",
+          "available_at": "2023-03-01T12:02:01Z",
+          "completed_laps": 5,
+          "field_complete": true,
+          "pit_actions_complete": true,
+          "pit_after_lap": 4,
+          "pit_actions": {},
+          "track_status": "GREEN",
+          "weather": "DRY",
+          "cars": [
+            {
+              "driver": "E",
+              "position": 1,
+              "gap_seconds": 0,
+              "compound": "SOFT",
+              "tyre_age": 3,
+              "completed_laps": 5
+            },
+            {
+              "driver": "R",
+              "position": 2,
+              "gap_seconds": 2.4,
+              "compound": "SOFT",
+              "tyre_age": 3,
+              "completed_laps": 5
+            }
+          ]
+        }
+      },
+      {
+        "case_id": "countermove",
+        "partition": "holdout",
+        "decision": {
+          "at": "2024-03-01T12:00:00Z",
+          "observed_at": "2024-03-01T12:00:00Z",
+          "available_at": "2024-03-01T12:00:00Z",
+          "assumptions_available_at": "2024-03-01T12:00:00Z",
+          "field_complete": true,
+          "driver_completed_laps": {
+            "E": 4,
+            "R": 4
+          },
+          "model_kind": "assumed",
+          "model_data_end_at": null,
+          "planning": {
+            "source": "Original synthetic fixture; assumed pace and weights, not observed race data",
+            "state": {
+              "season": 2024,
+              "event": "SYNTHETIC-REPLAY",
+              "completed_laps": 4,
+              "total_laps": 8,
+              "cars": [
+                {
+                  "driver": "E",
+                  "base_lap_time": 100,
+                  "compound": "SOFT",
+                  "tyre_age": 8,
+                  "gap_seconds": 0,
+                  "team": "A",
+                  "tyre_inventory": {
+                    "HARD": 1
+                  }
+                },
+                {
+                  "driver": "R",
+                  "base_lap_time": 99,
+                  "compound": "SOFT",
+                  "tyre_age": 8,
+                  "gap_seconds": 0.2,
+                  "team": "B",
+                  "tyre_inventory": {
+                    "HARD": 1
+                  }
+                }
+              ],
+              "track_status": "GREEN",
+              "weather": "DRY",
+              "track_temp": 35
+            },
+            "physics": {
+              "pit_loss": 5
+            },
+            "tyres": {
+              "SOFT": {
+                "base_time": 100,
+                "degradation": 0.5
+              },
+              "HARD": {
+                "base_time": 101,
+                "degradation": 0.15
+              }
+            },
+            "ego": "E",
+            "opponents": {
+              "R": {
+                "kind": "reactive",
+                "rival": "E",
+                "compound": "HARD",
+                "planned_lap": 6,
+                "window_start": 4,
+                "window_end": 7,
+                "response_gap": 30
+              }
+            },
+            "scenarios": [
+              {
+                "name": "declared-dry",
+                "weight": 1,
+                "available_at_lap": 4
+              }
+            ],
+            "candidates": {
+              "compounds": [
+                "HARD"
+              ],
+              "pit_laps": [
+                4,
+                5
+              ],
+              "max_stops": 1,
+              "max_rollouts": 100
+            }
+          }
+        },
+        "outcome": {
+          "observed_at": "2024-03-01T12:02:00Z",
+          "available_at": "2024-03-01T12:02:01Z",
+          "completed_laps": 5,
+          "field_complete": true,
+          "pit_actions_complete": true,
+          "pit_after_lap": 4,
+          "pit_actions": {},
+          "track_status": "GREEN",
+          "weather": "DRY",
+          "cars": [
+            {
+              "driver": "R",
+              "position": 1,
+              "gap_seconds": 0,
+              "compound": "SOFT",
+              "tyre_age": 9,
+              "completed_laps": 5
+            },
+            {
+              "driver": "E",
+              "position": 2,
+              "gap_seconds": 0.6,
+              "compound": "SOFT",
+              "tyre_age": 9,
+              "completed_laps": 5
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "observation-envelope": {
+    "schema_version": 1,
+    "session_id": "synthetic-demo-not-real-data",
+    "required_streams": [
+      "demo/laps/16",
+      "demo/weather"
+    ],
+    "records": [
+      {
+        "event_id": "lap-state-16",
+        "source": "synthetic-fixture",
+        "stream": "demo/laps/16",
+        "session_id": "synthetic-demo-not-real-data",
+        "kind": "lap_state",
+        "event_time": "2024-01-01T00:00:10Z",
+        "received_at": null,
+        "sequence": 1,
+        "revision": 0,
+        "payload": {
+          "current_lap": 5
+        }
+      },
+      {
+        "event_id": "weather-1",
+        "source": "synthetic-fixture",
+        "stream": "demo/weather",
+        "session_id": "synthetic-demo-not-real-data",
+        "kind": "weather",
+        "event_time": "2024-01-01T00:00:09Z",
+        "received_at": null,
+        "sequence": 2,
+        "revision": 0,
+        "payload": null
+      },
+      {
+        "event_id": "lap-state-16",
+        "source": "synthetic-fixture",
+        "stream": "demo/laps/16",
+        "session_id": "synthetic-demo-not-real-data",
+        "kind": "lap_state",
+        "event_time": "2024-01-01T00:00:10Z",
+        "received_at": "2024-01-01T00:00:30Z",
+        "sequence": 3,
+        "revision": 1,
+        "payload": {
+          "current_lap": 6
+        }
+      }
+    ]
+  },
+  "bahrain-event-cutoffs": [
+    "2023-03-05T14:59:00Z",
+    "2023-03-05T15:10:00Z",
+    "2023-03-05T15:18:00Z",
+    "2023-03-05T15:30:00Z",
+    "2023-03-05T15:45:00Z",
+    "2023-03-05T16:05:00Z",
+    "2023-03-05T16:12:00Z",
+    "2023-03-05T16:18:00Z",
+    "2023-03-05T16:35:00Z",
+    "2023-03-05T16:43:00Z"
+  ],
+  "local-messages": "{\"event_id\":\"demo-state\",\"revision\":0,\"_id\":100,\"_key\":\"demo-state\",\"kind\":\"lap_state\",\"event_time\":\"2026-10-18T00:00:01+00:00\",\"payload\":{\"current_lap\":4}}\n{\"event_id\":\"older-demo\",\"revision\":0,\"_id\":99,\"_key\":\"older-demo\",\"kind\":\"lap_state\",\"event_time\":\"2026-10-18T00:00:00+00:00\",\"payload\":{\"current_lap\":3}}\n{\"event_id\":\"demo-state\",\"revision\":1,\"_id\":101,\"_key\":\"demo-state\",\"kind\":\"lap_state\",\"event_time\":\"2026-10-18T00:00:01+00:00\",\"payload\":{\"current_lap\":5}}\n",
+  "development-prior": {
+    "in_seconds": 3.0390000000000015,
+    "out_seconds": 19.737000000000002,
+    "sample_count": 100,
+    "training_events": [
+      "bahrain",
+      "monaco",
+      "british",
+      "italian"
+    ],
+    "meaning": "Completed-pair observational residual prior, not causal pit loss"
+  }
+}

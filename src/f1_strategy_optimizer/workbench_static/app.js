@@ -189,7 +189,7 @@ async function loadDriver(customDrivers=null){
  state.jsonDirty=false;$('assumption-json').value='';$('assumptions').inert=true;state.driver=driver;invalidate('选择已改变，正在读取模拟参数。');state.assumptions=null;$('compare').disabled=true;$('ack').checked=false;$('ack').disabled=true;empty('assumed-cars');
  state.horizonEnvelope=null;$('horizon-file').value='';$('horizon-import-label').textContent='历史归档 · 接收时间未知';refreshHorizon();
  state.reveal=null;$('reveal-result').textContent='尚未查看实测结果。';$('reveal').disabled=false;renderFacts();
- try{const field=Array.isArray(customDrivers)?'custom':$('field-mode').value;const selected=Array.isArray(customDrivers)?customDrivers:[driver];const a=await api(`/api/assumptions?case=${encodeURIComponent(caseId)}&driver=${encodeURIComponent(driver)}&field=${field}&drivers=${encodeURIComponent(selected.join(','))}`);if(request!==state.selectionRequest)return;state.assumptions=a;formFromAssumptions();$('assumptions').inert=false;$('empty-comparison').textContent='确认参数后即可模拟。';}catch(e){if(request!==state.selectionRequest)return;error(e.message);}
+ try{const field=Array.isArray(customDrivers)?'custom':$('field-mode').value;const selected=Array.isArray(customDrivers)?customDrivers:[driver];const model=$('planning-model').value==='field_pace_v3'?'&model=field_pace_v3':'';const a=await api(`/api/assumptions?case=${encodeURIComponent(caseId)}&driver=${encodeURIComponent(driver)}&field=${field}&drivers=${encodeURIComponent(selected.join(','))}${model}`);if(request!==state.selectionRequest)return;state.assumptions=a;formFromAssumptions();$('assumptions').inert=false;$('empty-comparison').textContent='确认参数后即可模拟。';}catch(e){if(request!==state.selectionRequest)return;error(e.message);}
 }
 function resetForCaseLoad(){
  state.loadingCase=true;state.frozen=null;state.quality=null;state.driver=null;state.reveal=null;state.jsonDirty=false;state.horizonEnvelope=null;
@@ -201,9 +201,23 @@ function resetForCaseLoad(){
  $('snapshot-note').textContent='正在载入快照…';$('horizon-status').textContent='等待当前快照';$('reveal-result').textContent='尚未查看实测结果。';
 }
 
+function forecastUrl(caseId){
+ const model=$('field-model').value;
+ return '/api/forecast?case='+encodeURIComponent(caseId)+(model==='field_pace_v3'?'&model=field_pace_v3':'');
+}
+let modelRequest=0;
+$('field-model').addEventListener('change',async()=>{
+ const id=++modelRequest,caseId=state.case;
+ state.forecast=null;renderForecast();
+ try{
+  const forecast=await api(forecastUrl(caseId));
+  if(id===modelRequest&&caseId===state.case){state.forecast=forecast;renderForecast();}
+ }catch(e){if(id===modelRequest&&caseId===state.case){state.forecast={error:e.message};renderForecast();}}
+});
 async function loadCase(){
+ ++modelRequest;$('field-model').disabled=true;
  clearError();const caseId=$('cutoff').value,request=++state.selectionRequest;invalidate('正在载入冻结记录。');state.case=caseId;resetForCaseLoad();$('driver').disabled=true;$('reveal').disabled=true;state.assumptions=null;state.horizonReport=null;state.forecast=null;renderForecast();++state.horizonRequestId;$('export-horizon').disabled=true;$('compare').disabled=true;
- try{const [result,forecast]=await Promise.all([api('/api/decision?case='+encodeURIComponent(caseId)),api('/api/forecast?case='+encodeURIComponent(caseId)).catch(e=>({error:e.message}))]);if(request!==state.selectionRequest)return;state.forecast=forecast;state.loadingCase=false;for(const id of ['observed','horizon-panel','outcomes'])$(id).inert=false;$('driver').disabled=false;state.frozen=result.frozen;state.quality=result.prefix_quality;$('version').textContent='代码版本 '+result.workbench_version.slice(0,12);const options=state.frozen.state.cars.map(c=>[c.id,`${c.name} · ${c.driver_number}`]);setOptions('driver',options,options.some(x=>x[0]==='leclerc')?'leclerc':options[0][0]);await loadDriver();}catch(e){if(request!==state.selectionRequest)return;error(e.message);}
+ try{const [result,forecast]=await Promise.all([api('/api/decision?case='+encodeURIComponent(caseId)),api(forecastUrl(caseId)).catch(e=>({error:e.message}))]);if(request!==state.selectionRequest)return;state.forecast=forecast;$('field-model').disabled=false;state.loadingCase=false;for(const id of ['observed','horizon-panel','outcomes'])$(id).inert=false;$('driver').disabled=false;state.frozen=result.frozen;state.quality=result.prefix_quality;$('version').textContent='代码版本 '+result.workbench_version.slice(0,12);const options=state.frozen.state.cars.map(c=>[c.id,`${c.name} · ${c.driver_number}`]);setOptions('driver',options,options.some(x=>x[0]==='leclerc')?'leclerc':options[0][0]);await loadDriver();}catch(e){if(request!==state.selectionRequest)return;error(e.message);}
 }
 async function loadRace(){const race=state.catalog.races.find(r=>r.id===$('race').value);const preferred=race.cases.find(c=>c.cutoff.includes('15:18:00'));setOptions('cutoff',race.cases.map(c=>[c.id,c.cutoff.replace('T',' ').replace('+00:00',' UTC').replace('Z',' UTC')]),(preferred||race.cases[0]).id);await loadCase();}
 function parseJson(){if(state.jsonDirty){const a=JSON.parse($('assumption-json').value);if(a.planning?.ego!==state.driver)throw Error('JSON ego 必须与当前所选车手一致。');state.assumptions=a;formFromAssumptions();}}
@@ -239,6 +253,10 @@ async function compare(){
 async function reveal(){if(state.loadingCase||!state.frozen||!state.driver)return;clearError();const selection=state.selectionRequest;try{$('reveal').disabled=true;const result=await api('/api/reveal',{case:state.case,driver:state.driver});if(selection!==state.selectionRequest)return;state.reveal=result;empty('reveal-result');$('reveal-result').append(node('p','实测结果'));const grid=node('div',null,'reveal-metric');for(const [kind,title] of [['lap','实际下一完整圈'],['gap','实际固定时域间距报告']]){const r=result.evaluation[kind],box=node('article');box.append(node('span',title));box.append(node('strong',r.errors?fmt(r.actual)+' s':'不可评分'));if(r.errors){const method=r.selected_method;box.append(node('p',`原冻结基线 ${method} 绝对误差：${fmt(r.errors[method])} s`,'compact'));}else box.append(node('p',human(r.reason),'compact'));grid.append(box);}$('reveal-result').append(grid);const f=result.evaluation.freshness_evaluation;if(f){$('reveal-result').append(node('p',`分段圈时估计：${human(f.lap_category)}；${f.candidate_abs_error==null?'无评分 / '+human(f.candidate_reason||f.baseline_reason||'赛后不适用'): '绝对误差 '+fmt(f.candidate_abs_error)+' s；同目标基线 '+fmt(f.baseline_abs_error_same_target)+' s'}。含赛后分类。`));}const details=node('details');details.append(node('summary','查看实际目标和评分证据'));details.append(node('pre',JSON.stringify(result.evaluation,null,2)));$('reveal-result').append(details);}catch(e){if(selection!==state.selectionRequest)return;$('reveal').disabled=false;error(e.message);}}
 async function exportRecord(){clearError();const epoch=state.epoch;try{if(!state.assumptions||state.loadingCase)return;if(state.jsonDirty)throw Error('JSON 已修改，请应用并重新运行比较后导出。');if(!state.report)throw Error('请先完成当前假设比较。');if(!state.horizonReport)throw Error('预测条件检查尚未完成，或输入无效。');const record=await api('/api/export',{case:state.case,driver:state.driver,job_id:state.job,assumptions_sha256:state.report.assumptions_sha256,reveal_id:state.reveal?.id,horizon_request:horizonRequest()},true);if(epoch!==state.epoch)throw Error('选择或假设已改变，已丢弃旧导出。');const blob=new Blob([record],{type:'application/json'});const url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download=`f1-decision-${state.driver}-${state.frozen.cutoff.replaceAll(':','-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$('job-status').textContent='决策记录已导出，含版本与证据哈希。';}catch(e){error(e.message);}}
 $('race').addEventListener('change',loadRace);$('cutoff').addEventListener('change',loadCase);$('driver').addEventListener('change',()=>loadDriver());
+$('planning-model').addEventListener('change',()=>{
+ const selected=$('field-mode').value==='custom'?[...$('field-cars').querySelectorAll('input:checked')].map(x=>x.value):null;
+ loadDriver(selected);
+});
 $('field-mode').addEventListener('change',()=>{if($('field-mode').value!=='custom')loadDriver();});
 $('apply-field').addEventListener('click',()=>{$('field-mode').value='custom';loadDriver([...$('field-cars').querySelectorAll('input:checked')].map(x=>x.value));});
 for(const id of ['target-rank','risk-mode'])$(id).addEventListener('change',()=>{try{if(!state.assumptions||state.loadingCase)return;if(state.jsonDirty)throw Error('请先应用完整 JSON 中的修改。');state.assumptions.planning.risk_top_k=numeric($('target-rank'));state.assumptions.selection_preference={mode:$('risk-mode').value};invalidate();syncJson();}catch(e){error(e.message);}});

@@ -317,3 +317,20 @@ def test_manifest_changes_when_receipt_changes(archive_dirs):
     receipt["retrieved_at_utc"] = "2026-10-18T00:00:00Z"
     meta.write_text(json.dumps(receipt))
     assert load_archive(of, jp)["source_manifest"]["sha256"] != before
+
+
+def test_workbench_upload_replays_verified_archive(archive_dirs, tmp_path):
+    import base64
+
+    from f1_strategy_optimizer.workbench_tools import run_tool
+
+    uploaded = {
+        f"{name}/{p.relative_to(root).as_posix()}": base64.b64encode(p.read_bytes()).decode()
+        for root, name in zip(archive_dirs, ("openf1-2023-bahrain", "jolpica-2023-bahrain"))
+        for p in root.rglob("*")
+        if p.is_file()
+    }
+    output = tmp_path / "run"
+    result = run_tool("event", {"files": uploaded, "cutoffs": ["2023-03-05T15:04:00Z"]}, output, {})
+    assert result["cases"] == 1
+    assert (output / "decisions.json").is_file() and (output / "evaluation.json").is_file()

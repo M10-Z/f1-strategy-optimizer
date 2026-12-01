@@ -11,7 +11,9 @@ from copy import deepcopy
 from .event_replay import verify_frozen
 
 
-def prefix_assumptions(frozen, template, ego, field="nearby", drivers=None, quality=None):
+def prefix_assumptions(
+    frozen, template, ego, field="nearby", drivers=None, quality=None, *, pace_candidates=None
+):
     verify_frozen(frozen)
     from .prefix_quality import assess_prefix
 
@@ -60,7 +62,12 @@ def prefix_assumptions(frozen, template, ego, field="nearby", drivers=None, qual
         c = cars[driver]
         compound = c["compound"]["value"]
         age = c["estimated_completed_tyre_age"]["value"]
-        pace = quality["drivers"][driver]["candidate"]["value_seconds"]
+        candidate = (
+            pace_candidates[driver]
+            if pace_candidates is not None
+            else quality["drivers"][driver]["candidate"]
+        )
+        pace = candidate["value_seconds"]
         curve = planning["tyres"].get(compound)
         # The engine adds the next-lap tyre contribution. Subtract it here to
         # avoid counting observed tyre degradation twice when seeding base pace.
@@ -97,11 +104,16 @@ def prefix_assumptions(frozen, template, ego, field="nearby", drivers=None, qual
         scenario["available_at_lap"] = boundary
         for event in scenario["events"]:
             event["lap"] = boundary + event["lap"] - old if boundary is not None else None
+    pace_method = (
+        pace_candidates[ego]["method"]
+        if pace_candidates is not None
+        else "fresh visible-segment median"
+    )
     explanation = (
         f"Visible-prefix initialization at {frozen['cutoff']}; {field} selection. "
         f"Report gaps subtract {offset} s and are projected to the ego's completed-lap "
         "boundary, not synchronized measurements. Tyre age/compound retain prefix values. "
-        "Base pace = fresh visible-segment median minus assumed next-lap tyre contribution; "
+        f"Base pace = {pace_method} minus assumed next-lap tyre contribution; "
         "not identified vehicle pace. Stale/transition/unstable evidence yields null pace. "
         "Missing values remain null. All selected cars are "
         "ASSUMED ACTIVE; activity is unknown. Historical pit count=0 and used_compounds="

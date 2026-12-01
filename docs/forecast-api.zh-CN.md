@@ -15,6 +15,8 @@ GET /api/forecast?case=<URL编码的case ID>
 GET /api/forecast?case=<URL编码的case ID>&driver=leclerc
 ```
 
+可选参数 `model=field_pace_v3` 启用同配方车阵趋势候选；模型细节、测试覆盖和逐站结果见[圈时预测实验](field-pace-v3.zh-CN.md)。
+
 不指定 driver 时返回快照内所有车手；不存在的 case/driver 返回 HTTP 400，不默默选择替代项。响应禁止缓存。接口只读冻结决策与前缀上下文，绝不读取揭晓文件。实际结果仍需要单独点击揭晓，并由原有接口处理。
 
 ## 字段与含义

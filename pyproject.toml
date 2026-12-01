@@ -32,6 +32,9 @@ where = ["src"]
 [tool.setuptools.package-data]
 f1_strategy_optimizer = ["workbench_static/*", "workbench_data/*"]
 
+[tool.setuptools.data-files]
+"share/f1-strategy-optimizer" = ["scripts/evaluate_field_pace.py"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

@@ -9,6 +9,7 @@
  function parseRoute(hash){
   const raw=String(hash||'').replace(/^#/,'');
   const path=aliases[raw]||raw||'/';
+  if(path==='/tools')return {page:'tools',path:'/tools'};
   if(path==='/history')return {page:'history',path:'/history'};
   const match=path.match(/^\/research(?:\/(select|data|setup|results))?$/);
   if(match)return {page:'research',step:match[1]||'select',path:'/research/'+(match[1]||'select')};
@@ -36,13 +37,13 @@
   for(const link of document.querySelectorAll('[data-nav-route]')){
    if(parseRoute(link.hash).path===route.path)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   }
-  const title={home:'F1 策略工作台',history:'历史比赛数据',research:'策略研究 · '+({'select':'选择样例',data:'检查数据',setup:'设置参数',results:'比较与导出'}[route.step]||'')}[route.page];
+  const title={home:'F1 策略工作台',tools:'研究工具',history:'历史比赛数据',research:'策略研究 · '+({'select':'选择样例',data:'检查数据',setup:'设置参数',results:'比较与导出'}[route.step]||'')}[route.page];
   document.title=title+' | Strategy Lab';
   document.documentElement.dataset.route=route.page;
   if(!initial){
    const sameResearch=route.page==='research'&&previousRoute?.page==='research';
    const stepHeading=sameResearch?document.querySelector(`[data-step="${route.step}"] h2`):null;
-   const target=stepHeading||document.getElementById({home:'home-title',history:'history-page-title',research:'research-title'}[route.page]);
+   const target=stepHeading||document.getElementById({home:'home-title',tools:'tools-title',history:'history-page-title',research:'research-title'}[route.page]);
    target?.setAttribute('tabindex','-1');target?.focus({preventScroll:true});
    if(stepHeading)stepHeading.scrollIntoView({block:'start',behavior:'instant'});
    else window.scrollTo({top:0,behavior:'instant'});

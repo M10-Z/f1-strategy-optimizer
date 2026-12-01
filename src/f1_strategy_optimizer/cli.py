@@ -50,6 +50,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--compare", action="store_true", help="Export sensitivity and pit-loss scenarios"
     )
+    parser.add_argument(
+        "--synthetic", action="store_true", help="Use seeded synthetic laps for offline research"
+    )
     parser.add_argument("--seed", type=int, default=42)
     return parser
 
@@ -100,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
                 "sha256": hashlib.sha256(args.csv.read_bytes()).hexdigest(),
             }
             data.attrs["source"] = "user CSV (provenance not independently verified)"
-        elif args.command == "demo":
+        elif args.command == "demo" or args.synthetic:
             data = synthetic_laps(args.seed)
             provenance = dict(data.attrs)
         else:

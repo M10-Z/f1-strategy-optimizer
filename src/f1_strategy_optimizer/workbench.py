@@ -5,7 +5,9 @@ import gzip
 import hashlib
 import json
 import multiprocessing
+import re
 import secrets
+import shutil
 import subprocess
 import threading
 import time
@@ -17,7 +19,11 @@ from urllib.parse import parse_qs, urlsplit
 
 from .artifacts import _versions
 from .event_replay import digest, verify_frozen
+from .field_pace import MODEL_ID as FIELD_PACE_ID
+from .field_pace import field_pace
+from .forecast_service import BASELINE_ID, forecast_report
 from .openf1_history import HistoryAPI, HistoryError
+from .workbench_tools import SAMPLES, TOOLS, tool_worker
 
 ASSETS = Path(__file__).with_name("workbench_static")
 DEFAULT_DATA = Path(__file__).with_name("workbench_data")
@@ -47,7 +53,17 @@ def _worker(connection, frozen, assumptions):
 
 
 class Workbench:
-    def __init__(self, data_dir=DEFAULT_DATA, timeout=45, *, expected_races=None):
+    def __init__(
+        self,
+        data_dir=DEFAULT_DATA,
+        timeout=45,
+        *,
+        expected_races=None,
+        results_dir="output/workbench-tools",
+        cache_dir="cache",
+        archive_root=None,
+        pace_data="output/field-pace-v3/raw",
+    ):
         self.root = Path(data_dir).resolve()
         self.timeout = timeout
         self.token = secrets.token_urlsafe(32)
@@ -57,6 +73,12 @@ class Workbench:
         self.races = {}
         self.cases = {}
         self.history_api = HistoryAPI()
+        self.results_dir = Path(results_dir).resolve()
+        self.tool_settings = {
+            "pace_data": str(Path(pace_data).resolve()),
+            "cache": str(Path(cache_dir).resolve()),
+            "archive_root": str(Path(archive_root).resolve()) if archive_root else None,
+        }
         catalog = _load(self.root / "catalog.json")
         if expected_races is not None:
             scope = [(row["id"], row["partition"]) for row in catalog["races"]]
@@ -133,20 +155,30 @@ class Workbench:
             "prefix_quality": self.quality(case),
         }
 
-    def forecast(self, case, driver=None):
-        from .forecast_service import forecast_report
-
+    def forecast(self, case, driver=None, *, model=BASELINE_ID):
         return {
             "case": case,
-            **forecast_report(self.cases[case][1], self.quality_context(case), driver=driver),
+            **forecast_report(
+                self.cases[case][1], self.quality_context(case), driver=driver, model=model
+            ),
         }
 
-    def assumptions(self, case, driver, field="nearby", drivers=None):
+    def assumptions(self, case, driver, field="nearby", drivers=None, *, model=BASELINE_ID):
         from .workbench_inputs import prefix_assumptions
 
         race, frozen = self.cases[case]
+        if model not in (BASELINE_ID, FIELD_PACE_ID):
+            raise ValueError("未知模拟圈时模型")
+        quality = self.quality(case)
+        estimates = field_pace(frozen, quality) if model == FIELD_PACE_ID else None
         return prefix_assumptions(
-            frozen, self._data(race["assumptions"]), driver, field, drivers, self.quality(case)
+            frozen,
+            self._data(race["assumptions"]),
+            driver,
+            field,
+            drivers,
+            quality,
+            pace_candidates=estimates,
         )
 
     def start(self, document):
@@ -159,6 +191,50 @@ class Workbench:
             raise ValueError("假设中的 ego 必须与当前所选车手一致")
         # The browser is not trusted to preserve the original frozen record.
         verify_frozen(frozen)
+        return self._queue(
+            _worker,
+            (frozen, assumptions),
+            {
+                "case": case,
+                "driver": driver,
+                "assumptions": deepcopy(assumptions),
+                "assumptions_sha256": digest(assumptions),
+            },
+        )
+
+    def start_tool(self, document):
+        tool, data = document["tool"], document["input"]
+        if tool not in TOOLS or not isinstance(data, dict):
+            raise ValueError("未知工具或输入格式错误")
+        settings = self.tool_settings.copy()
+        if tool == "action":
+            case = document["case"]
+            settings.update(frozen=self.cases[case][1], context=self.quality_context(case))
+        return self._queue(tool_worker, (tool, data, settings), {"tool": tool})
+
+    def saved_runs(self):
+        if not self.results_dir.is_dir():
+            return []
+        records = [
+            _load(path / "run.json")
+            for path in self.results_dir.iterdir()
+            if re.fullmatch(r"[A-Za-z0-9_-]{24}", path.name) and (path / "run.json").is_file()
+        ]
+        return sorted(records, key=lambda r: r["created_at"], reverse=True)
+
+    def artifact(self, key, name):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{24}", key) or not re.fullmatch(
+            r"[a-zA-Z0-9_.-]+", name
+        ):
+            raise ValueError("结果文件名无效")
+        directory = self.results_dir / key
+        record = _load(directory / "run.json")
+        path = (directory / name).resolve()
+        if path.parent != directory or name not in record["files"]:
+            raise ValueError("结果文件不在任务清单中")
+        return path
+
+    def _queue(self, worker, arguments, metadata):
         with self.lock:
             if sum(j["status"] == "running" for j in self.jobs.values()) >= 2:
                 raise ValueError("已有两个任务运行中；请等待或取消后重试")
@@ -170,25 +246,29 @@ class Workbench:
                     raise ValueError("任务存储已满，请稍后重试")
             key = secrets.token_urlsafe(18)
             job = {
+                **metadata,
                 "id": key,
-                "case": case,
-                "driver": driver,
                 "status": "running",
                 "started": time.monotonic(),
-                "assumptions": deepcopy(assumptions),
-                "assumptions_sha256": digest(assumptions),
                 "cancel": False,
             }
             self.jobs[key] = job
-        threading.Thread(target=self._run, args=(key, frozen, assumptions), daemon=True).start()
+        threading.Thread(target=self._run, args=(key, worker, arguments), daemon=True).start()
         return {"id": key, "status": "running", "timeout_seconds": self.timeout}
 
-    def _run(self, key, frozen, assumptions):
+    def _run(self, key, worker, arguments):
         context = multiprocessing.get_context("spawn")
         receive, send = context.Pipe(duplex=False)
-        process = context.Process(target=_worker, args=(send, frozen, assumptions), daemon=True)
+        staging = self.results_dir / (".pending-" + key)
+        is_tool = worker is tool_worker
+        if is_tool:
+            tool, data, settings = arguments
+            arguments = (tool, data, staging, settings)
+        process = context.Process(target=worker, args=(send, *arguments), daemon=True)
         result = {"status": "failed", "error": "模拟进程意外退出，请检查输入后重试"}
         try:
+            if is_tool:
+                self.results_dir.mkdir(exist_ok=True, parents=True)
             process.start()
             send.close()
             while True:
@@ -210,6 +290,20 @@ class Workbench:
                     break
                 if not process.is_alive():
                     break
+            if is_tool and result["status"] == "succeeded":
+                record = {
+                    "id": key,
+                    "tool": tool,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "files": sorted(p.name for p in staging.iterdir() if p.is_file()),
+                }
+                (staging / "run.json").write_text(json.dumps(record), encoding="utf-8")
+                with self.lock:
+                    if self.jobs[key]["cancel"]:
+                        result = {"status": "cancelled", "error": "任务已取消"}
+                    else:
+                        staging.rename(self.results_dir / key)
+                        result["run"] = record
         except (OSError, EOFError, RuntimeError) as exc:
             result = {"status": "failed", "error": f"模拟无法完成：{exc}"}
         finally:
@@ -217,6 +311,8 @@ class Workbench:
                 if process.is_alive():
                     process.terminate()
                 process.join(timeout=2)
+            if is_tool:
+                shutil.rmtree(staging, ignore_errors=True)
             receive.close()
             send.close()
             with self.lock:
@@ -372,12 +468,43 @@ class Handler(BaseHTTPRequestHandler):
                 if set(query) != set(names) or any(len(query[name]) != 1 for name in names):
                     raise HistoryError("历史数据接口参数缺失、重复或不支持")
                 return self._send(method(*(query[name][0] for name in names)))
+            if parsed.path == "/api/tools":
+                return self._send(
+                    {
+                        "samples": _load(SAMPLES),
+                        "runs": app.saved_runs(),
+                        "archive_configured": bool(app.tool_settings["archive_root"]),
+                    }
+                )
+            if parsed.path == "/api/tools/runs":
+                return self._send(app.saved_runs())
+            if parsed.path == "/api/tools/file":
+                path = app.artifact(query["id"][0], query["name"][0])
+                with path.open("rb") as stream:
+                    self.send_response(200)
+                    kind = {"png": "image/png", "json": "application/json"}.get(
+                        path.suffix[1:], "application/octet-stream"
+                    )
+                    self.send_header("Content-Type", kind)
+                    self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+                    self.send_header("Content-Length", str(path.stat().st_size))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    shutil.copyfileobj(stream, self.wfile)
+                return
             if parsed.path == "/api/catalog":
                 return self._send(app.catalog())
             if parsed.path == "/api/decision":
                 return self._send(app.decision(query["case"][0]))
             if parsed.path == "/api/forecast":
-                return self._send(app.forecast(query["case"][0], query.get("driver", [None])[0]))
+                return self._send(
+                    app.forecast(
+                        query["case"][0],
+                        query.get("driver", [None])[0],
+                        model=query.get("model", [BASELINE_ID])[0],
+                    )
+                )
             if parsed.path == "/api/assumptions":
                 return self._send(
                     app.assumptions(
@@ -385,12 +512,14 @@ class Handler(BaseHTTPRequestHandler):
                         query["driver"][0],
                         query.get("field", ["nearby"])[0],
                         query.get("drivers", [""])[0].split(","),
+                        model=query.get("model", [BASELINE_ID])[0],
                     )
                 )
             if parsed.path.startswith("/api/jobs/"):
                 return self._send(app.job(parsed.path.rsplit("/", 1)[1]))
             files = {
                 "/": ("index.html", "text/html; charset=utf-8"),
+                "/tools.js": ("tools.js", "text/javascript; charset=utf-8"),
                 "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                 "/history.js": ("history.js", "text/javascript; charset=utf-8"),
                 "/navigation.js": ("navigation.js", "text/javascript; charset=utf-8"),
@@ -421,9 +550,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send({"error": "页面会话已失效，请刷新后重试"}, 403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= MAX_BODY:
-                raise ValueError("请求必须是小于 2 MB 的 JSON")
+            limit = 32_000_000 if self.path == "/api/tools/run" else MAX_BODY
+            if not 0 < size <= limit:
+                raise ValueError(f"JSON 请求超过 {limit // 1_000_000} MB 或为空")
             document = json.loads(self.rfile.read(size))
+            if self.path == "/api/tools/run":
+                return self._send(app.start_tool(document), 202)
             if self.path == "/api/explore":
                 return self._send(app.start(document), 202)
             if self.path == "/api/reveal":
@@ -445,6 +577,12 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pace-data", type=Path, default=Path("output/field-pace-v3/raw"))
+    parser.add_argument("--results-dir", type=Path, default=Path("output/workbench-tools"))
+    parser.add_argument("--cache-dir", type=Path, default=Path("cache"))
+    parser.add_argument(
+        "--archive-root", type=Path, help="Parent of the two verified Bahrain archive directories"
+    )
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
     parser.add_argument(
@@ -454,7 +592,14 @@ def main(argv=None):
     if not 0 < args.timeout <= 300 or not 0 <= args.port <= 65535:
         parser.error("port must be 0..65535 and timeout must be >0..300")
     try:
-        app = Workbench(args.data_dir, timeout=args.timeout)
+        app = Workbench(
+            args.data_dir,
+            timeout=args.timeout,
+            results_dir=args.results_dir,
+            cache_dir=args.cache_dir,
+            archive_root=args.archive_root,
+            pace_data=args.pace_data,
+        )
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except (OSError, KeyError, ValueError) as exc:
         parser.exit(2, f"启动失败：{exc}\n")
